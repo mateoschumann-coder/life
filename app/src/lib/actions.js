@@ -272,7 +272,7 @@ export function setEventStage(id, stage) {
 }
 
 // Orte (Bars, Cafés, Restaurants …) mit Karte
-export const PLACE_CATS = ['Café', 'Bar', 'Restaurant', 'Club', 'Kultur', 'Natur', 'Sport', 'Laden', 'Zum Schauen', 'Sonstiges', 'Noch unklar'];
+export const PLACE_CATS = ['Café', 'Bar', 'Restaurant', 'Club', 'Kultur', 'Sehenswert', 'Natur', 'Sport', 'Laden', 'Zum Schauen', 'Sonstiges', 'Noch unklar'];
 // Unterarten pro Art (Vorschläge; eigene sind jederzeit möglich)
 // v0.86: eigene Arten (z.B. „Rooftop“, „Coworking“) – Standard-Arten + eigene, „Sonstiges“ immer zuletzt
 export const placeCatsOf = (s) => [...new Set([...PLACE_CATS.filter((c) => c !== 'Sonstiges' && c !== 'Noch unklar'), ...(s?.profile?.placeCats || []), 'Sonstiges', 'Noch unklar'])]; // v0.95: „Noch unklar“, wenn die Art nicht klar ist
@@ -289,6 +289,7 @@ export const PLACE_SUBCATS = {
   Restaurant: ['Parrilla', 'Bodegón', 'Italienisch', 'Pizza', 'Sushi / Japanisch', 'Peruanisch', 'Vegetarisch', 'Burger', 'Fine Dining'],
   Club: ['Techno', 'Latino / Cumbia', 'Rock / Indie'],
   Kultur: ['Museum', 'Theater', 'Kino', 'Galerie', 'Kulturzentrum'],
+  Sehenswert: ['Wahrzeichen', 'Viertel zum Bummeln', 'Aussicht', 'Markt', 'Führung'], // v1.62 (Mateo): z.B. für Besuch
   Natur: ['Park', 'Laufstrecke', 'Aussicht', 'Am Wasser'],
   Sport: ['Gym', 'Lauftreff', 'Kletterhalle', 'Padel / Tennis'],
   Laden: ['Kleidung', 'Buchladen', 'Markt', 'Feinkost'],

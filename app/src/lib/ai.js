@@ -1,5 +1,6 @@
 // KI-Assistent: Verbindung zur Claude-API direkt vom iPhone aus.
 // Der API-Schlüssel liegt NUR im Speicher dieses Geräts (nie im Code, nie in Sicherungen).
+import { stopAllMics } from './dictate';
 import { addDays, today, fmtLong } from './dates';
 import { areaOf, habitProgress, lastContact } from './logic';
 
@@ -129,7 +130,7 @@ export const TOOL = {
             thema: { type: 'string' },
             adresse: { type: 'string', description: 'Für ort_anlegen: Adresse' },
             viertel: { type: 'string', description: 'Für ort_anlegen: Stadtviertel, z.B. Palermo' },
-            ort_art: { type: 'string', enum: ['Café', 'Bar', 'Restaurant', 'Club', 'Kultur', 'Natur', 'Sport', 'Laden', 'Zum Schauen', 'Sonstiges'], description: 'Für ort_anlegen' },
+            ort_art: { type: 'string', enum: ['Café', 'Bar', 'Restaurant', 'Club', 'Kultur', 'Sehenswert', 'Natur', 'Sport', 'Laden', 'Zum Schauen', 'Sonstiges'], description: 'Für ort_anlegen' },
             ort_unterart: { type: 'string', description: 'Für ort_anlegen: genauer, z.B. Rooftop / Sky Bar, Pub, Cocktailbar, Parrilla, Specialty Coffee' },
             stadt: { type: 'string', description: 'Für ort_anlegen und event_anlegen: Stadt (Standard Buenos Aires), z.B. Frankfurt' },
             preis: { type: 'string', description: 'Für event_anlegen: Eintritt/Ticketpreis, z.B. 15.000 ARS' },
@@ -339,6 +340,7 @@ export async function askClaude(s, items, mode = 'assistent') {
     : [TOOL];
   const messages = toApiMessages(items);
   const call = async (body) => {
+    stopAllMics(); // v1.62: Mikrofone aus, sobald die KI-Anfrage losgeht
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -407,6 +409,7 @@ export async function callApi(body, label) {
   const ai = getAi();
   if (label) setCostLabel(label);
   if (!ai.apiKey) throw new Error('KEIN_SCHLUESSEL');
+  stopAllMics(label); // v1.62: Mikrofone aus, sobald die KI-Anfrage losgeht
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -432,6 +435,7 @@ export async function callApi(body, label) {
 
 // Kurzer Verbindungstest (kostet weniger als 0,01 Cent)
 export async function testKey(apiKey, model) {
+  stopAllMics(); // v1.62: Mikrofone aus, sobald die KI-Anfrage losgeht
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {

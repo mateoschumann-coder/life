@@ -11,7 +11,7 @@ const world = (lat, lon, z) => {
   return { x: ((lon + 180) / 360) * n, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n };
 };
 export const CAT_COLOR = {
-  Café: '#B7791F', Bar: '#C2410C', Restaurant: '#E8775A', Club: '#7C3AED', Kultur: '#3B6FE0',
+  Café: '#B7791F', Bar: '#C2410C', Restaurant: '#E8775A', Club: '#7C3AED', Kultur: '#3B6FE0', Sehenswert: '#0E9F9A',
   Natur: '#2FA36B', Sport: '#0E9F9A', Laden: '#DB2777', 'Zum Schauen': '#7B6CD9', Sonstiges: '#6B7280', Unterkunft: '#1E3A8A', Station: '#111827',
 };
 

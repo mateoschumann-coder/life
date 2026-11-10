@@ -1,4 +1,5 @@
 // Ausgehen: Events und Orte mit KI-Websuche finden, Orte auf der Karte (OpenStreetMap)
+import { stopAllMics } from './dictate';
 import { addDays, fmtLong, today } from './dates';
 import { explainError, fitModel, getAi, MODELS, setCostLabel, trackUsage } from './ai';
 const SMART_MODEL = 'claude-sonnet-5-5';
@@ -59,7 +60,7 @@ export async function locateCity(store, city) {
 export const cityPos = (s, city) => (city === HOME_CITY ? BA_POS : s.profile?.cityPos?.[city] || null);
 
 export const EVENT_CHIPS = ['Für mich diese Woche', 'Geheimtipps', 'Dieses Wochenende', 'Konzerte', 'Sport zum Mitmachen', 'Tech & Startups', 'Kostenlos', 'Neue Leute kennenlernen'];
-export const PLACE_CHIPS = ['Cafés zum Arbeiten', 'Rooftop-Bars', 'Guter Brunch', 'Parrilla', 'Versteckte Bars', 'Laufstrecken'];
+export const PLACE_CHIPS = ['Tipps für Besuch', 'Cafés zum Arbeiten', 'Rooftop-Bars', 'Guter Brunch', 'Parrilla', 'Versteckte Bars', 'Laufstrecken'];
 
 const load = (k) => {
   try {
@@ -112,6 +113,7 @@ async function post(body) {
 let lastForward = false;
 export const takeForward = () => { const f = lastForward; lastForward = false; return f; };
 export async function searchWithTool({ system, user, messages: history, tool, maxUses, maxTokens = 8000, label, smart = false, city, fetch: canFetch = false, fetchMax = 2 }) {
+  stopAllMics(label); // v1.62 (Mateo): Mikrofone aus, sobald eine KI-Suche losgeht (außer Hintergrund-Anfragen)
   if (label) setCostLabel(label);
   lastForward = false;
   // Sicherheitsnetz: „required“ gehört in input_schema (sonst lehnt die API das Werkzeug ab)
@@ -198,7 +200,7 @@ const EVENT_TOOL = {
             ort: { type: 'string', description: 'Location und Viertel, z.B. „Niceto Club, Palermo“' },
             adresse: { type: 'string', description: 'Straße + Hausnummer des Veranstaltungsorts, falls in den Ergebnissen oder sicher bekannt (für die Wegbeschreibung)' },
             preis: { type: 'string', description: 'z.B. „gratis“, „ab 15.000 ARS“, falls bekannt' },
-            kategorie: { type: 'string', description: 'z.B. Konzert, Sport, Tech, Kultur, Party, Markt' },
+            kategorie: { type: 'string', enum: ['Konzert', 'Party', 'Sport', 'Kultur', 'Theater & Show', 'Essen & Märkte', 'Tech & Talks', 'Draußen', 'Familie & Besuch', 'Sonstiges'], description: 'eine Art, für die Gruppierung' },
             warum: { type: 'string', description: 'max. 6 Wörter, warum es passt' },
             url: { type: 'string', description: 'Link aus den Suchergebnissen, nie erfinden' },
           },
@@ -230,7 +232,7 @@ ${ba ? `So suchst du (höchstens 3 Suchen – jede kostet Geld, also gezielt und
 2. Eine Suche nach einer guten lokalen Sammel-Seite (Stadtmagazin, Veranstaltungskalender, „was ist los“), die viele Events auf einmal listet.
 3. Eine Suche nach Ungewöhnlichem: kleine Clubs und Bars mit Live-Musik, Kulturzentren, Märkte, Workshops, Open-Air, Meetups/Luma (Tech), Resident Advisor, Time Out, lokale Blogs.`}
 Verschiedene Quellen: höchstens 2 Events aus derselben Website; insgesamt mindestens 4 verschiedene Quellen, wenn möglich.
-Dann rufe "events_zeigen" auf: 6 bis 10 konkrete Events mit Datum, gemischt (bekannt + Geheimtipp), sortiert nach Datum. Markiere Geheimtipps mit geheimtipp=true. Feld warum: höchstens 6 Wörter. Gib bei jedem Event den Veranstaltungsort (ort) und wenn möglich die Adresse (adresse) an, damit Mateo den Weg findet. Nur echte Events aus den Suchergebnissen, keine erfundenen Daten oder Links. Texte auf Deutsch, kurz.`;
+Dann rufe "events_zeigen" auf: 6 bis 10 konkrete Events mit Datum (bei einer ALLGEMEINEN Anfrage wie „was ist los“ oder „etwas für Besuch“ 10 bis 15 aus mindestens 4 verschiedenen Arten), gemischt (bekannt + Geheimtipp), sortiert nach Datum. Markiere Geheimtipps mit geheimtipp=true. Feld warum: höchstens 6 Wörter. Gib bei jedem Event den Veranstaltungsort (ort) und wenn möglich die Adresse (adresse) an, damit Mateo den Weg findet. Nur echte Events aus den Suchergebnissen, keine erfundenen Daten oder Links. Texte auf Deutsch, kurz.`;
   const tool = { ...EVENT_TOOL, input_schema: JSON.parse(JSON.stringify(EVENT_TOOL.input_schema)) };
   tool.input_schema.properties.events.items.properties.geheimtipp = { type: 'boolean', description: 'true = eher unbekannt/ungewöhnlich' };
   const input = await searchWithTool({ system, user: `Anfrage: ${query} (Stadt: ${city})`, tool, maxUses: 3, label: 'Events suchen', city });
@@ -274,8 +276,9 @@ const PLACE_TOOL = {
           type: 'object',
           properties: {
             name: { type: 'string' },
-            kategorie: { type: 'string', enum: ['Café', 'Bar', 'Restaurant', 'Club', 'Kultur', 'Natur', 'Sport', 'Laden', 'Zum Schauen', 'Sonstiges', 'Noch unklar'], description: '„Zum Schauen“ = Sportbar, Kino, Public Viewing; „Noch unklar“, wenn aus dem Text nicht klar ist, was für ein Ort es ist' },
+            kategorie: { type: 'string', enum: ['Café', 'Bar', 'Restaurant', 'Club', 'Kultur', 'Sehenswert', 'Natur', 'Sport', 'Laden', 'Zum Schauen', 'Sonstiges', 'Noch unklar'], description: '„Sehenswert“ = Wahrzeichen, Viertel zum Bummeln, Aussichtspunkt, Markt; „Zum Schauen“ = Sportbar, Kino, Public Viewing; „Noch unklar“, wenn aus dem Text nicht klar ist, was für ein Ort es ist' },
             unterart: { type: 'string', description: 'Genauer, z.B. „Rooftop / Sky Bar“, „Pub“, „Cocktailbar“, „Parrilla“, „Specialty Coffee“' },
+            gruppe: { type: 'string', description: 'Überschrift, unter der der Ort angezeigt wird (z.B. „Klassiker & Sehenswertes“, „Essen wie die Porteños“, „Bars & Abends“, „Märkte & Bummeln“, „Draußen & Parks“, „Kultur & Museen“; bei einer engen Suche z.B. nach Viertel oder Stil). Gleiche Gruppe = exakt gleicher Text.' },
             adresse: { type: 'string', description: 'Straße und Hausnummer, Viertel' },
             viertel: { type: 'string', description: 'Stadtviertel, z.B. „Palermo“, „San Telmo“' },
             tags: { type: 'array', items: { type: 'string' }, description: 'passende Tags aus dieser Liste: ' + ['Frühstück', 'Brunch', 'Mittagessen', 'Abendessen', 'Drinks', 'Snack', 'Argentinisch', 'Fleisch', 'Italienisch', 'Pizza', 'Japanisch', 'Asiatisch', 'Peruanisch', 'Mexikanisch', 'Spanisch', 'Burger', 'Fisch', 'Vegetarisch', 'Vegan', 'Café & Kuchen', 'Date', 'Mit Freunden', 'Zum Arbeiten', 'Terrasse', 'Live-Musik', 'Besonders'].join(', ') },
@@ -296,13 +299,17 @@ export async function discoverPlaces(s, query, city = HOME_CITY) {
   const system = `Du findest für Mateo besondere Orte in ${city} (Cafés, Bars, Restaurants, Kultur …).
 Was du über Mateo weißt: ${JSON.stringify((s.memory || []).map((m) => m.text))}
 Orte, die er dort schon gespeichert hat (nicht wiederholen): ${JSON.stringify(s.places.filter((p) => placeCity(p) === city).map((p) => p.name))}
-Suche gezielt (höchstens 2 Suchen – jede kostet Geld –, gern in der Landessprache und in aktuellen Listen/Artikeln). Danach rufe "orte_zeigen" mit 5 bis 8 Orten auf, mit möglichst genauer Adresse und Öffnungszeiten (wenn in den Ergebnissen). Nur echte Orte aus den Suchergebnissen. Texte auf Deutsch, kurz.`;
-  const input = await searchWithTool({ system, user: `Suche: ${query} (Stadt: ${city})`, tool: PLACE_TOOL, maxUses: 2, label: 'Orte entdecken', city });
+Zwei Fälle (v1.62, Mateo):
+- ALLGEMEINE Anfrage (z.B. „interessante Orte für Leute, die zu Besuch kommen“, „was kann man am Wochenende machen“, „Tipps für die Stadt“): breit suchen und 12 bis 18 Orte in 4 bis 6 verschiedenen Gruppen liefern (z.B. Klassiker & Sehenswertes, Essen & typische Lokale, Cafés, Bars & Abends, Märkte & Bummeln, Draußen & Parks, Kultur & Museen) – je Gruppe 2 bis 4 Orte, bekannte Highlights UND ein paar besondere Tipps, verteilt auf verschiedene Viertel.
+- GENAUE Anfrage (z.B. „Specialty Coffee in Palermo“): 6 bis 10 passende Orte, Gruppen nach Viertel oder Stil.
+Suche gezielt (höchstens 3 Suchen – jede kostet Geld –, gern in der Landessprache und in aktuellen Listen/Artikeln). Danach rufe "orte_zeigen" auf, mit möglichst genauer Adresse und Öffnungszeiten (wenn in den Ergebnissen). Nur echte Orte aus den Suchergebnissen. Texte auf Deutsch, kurz.`;
+  const input = await searchWithTool({ system, user: `Suche: ${query} (Stadt: ${city})`, tool: PLACE_TOOL, maxUses: 3, label: 'Orte entdecken', city });
   const results = (input.orte || []).filter((o) => o && o.name).map((o, i) => ({
     id: 'p' + i + Date.now().toString(36),
     name: String(o.name),
     category: o.kategorie || 'Sonstiges',
     subcat: o.unterart || '',
+    group: String(o.gruppe || '').trim(),
     address: o.adresse || '',
     hood: o.viertel || '',
     tags: (o.tags || []).filter((x) => ALL_TAGS.includes(x)),

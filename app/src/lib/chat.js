@@ -1,5 +1,6 @@
 // Gemeinsamer Zustand des Assistenten: Der große Chat und der schwebende Knopf
 // teilen sich dasselbe Gespräch, Sprache und Vorlesen.
+import { killRec, MIC_STOP } from './dictate';
 import { useSyncExternalStore } from 'react';
 import { askClaude, CHAT_KEEP, getAi, loadChat, saveAi, saveChat } from './ai';
 import { applyActions, describe, lastProjectId, lastTarget } from './apply';
@@ -195,16 +196,11 @@ export function stopListening() {
   want = null;
   const r = rec;
   rec = null;
-  if (r) {
-    r.onresult = null;
-    r.onend = null;
-    r.onerror = null;
-    try {
-      r.abort ? r.abort() : r.stop();
-    } catch {}
-  }
+  killRec(r);
   set({ listening: false });
 }
+// v1.62: eine KI-Suche irgendwo in der App beendet auch das Zuhören des Assistenten
+if (typeof window !== 'undefined') window.addEventListener(MIC_STOP, () => { if (rec || want) stopListening(); });
 
 // Vorlesen (Sprachausgabe des iPhones)
 export function unlockSpeech() {

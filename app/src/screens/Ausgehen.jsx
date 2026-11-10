@@ -320,6 +320,9 @@ function Events({ s, city, view = 'find' }) {
   const interList = shownUp.filter((e) => e.stage !== 'zugesagt');
   const removed = (s.removedEvents || []).filter((e) => !e.travel && eventCity(e) === city);
   const fresh = (shown?.results || []).filter((r) => r.status === 'neu');
+  const [evCat, setEvCat] = useState('');
+  const evCats = Object.entries(fresh.reduce((m, r) => { const c = r.category || 'Sonstiges'; m[c] = (m[c] || 0) + 1; return m; }, {}));
+  useEffect(() => { setEvCat(''); }, [shown?.at]);
 
   return (
     <>
@@ -354,7 +357,14 @@ function Events({ s, city, view = 'find' }) {
           </div>
           {shown.note && <span className="sub" style={{ padding: '0 4px' }}>{shown.note}</span>}
           {shown.results.length === 0 && <div className="notice">Nichts Passendes gefunden. Probier eine andere Formulierung.</div>}
-          {fresh.map((r) => (
+          {/* v1.62 (Mateo): nach Art filtern, wenn viele verschiedene Vorschläge kommen */}
+          {evCats.length > 1 && (
+            <div className="chips chips-scroll">
+              <button type="button" className={!evCat ? 'chip on' : 'chip soft'} onClick={() => setEvCat('')}>Alle {fresh.length}</button>
+              {evCats.map(([c, n]) => <button key={c} type="button" className={evCat === c ? 'chip on' : 'chip soft'} onClick={() => setEvCat(evCat === c ? '' : c)}>{c} {n}</button>)}
+            </div>
+          )}
+          {fresh.filter((r) => !evCat || (r.category || 'Sonstiges') === evCat).map((r) => (
             <article key={r.id} className="nudge">
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                 <DateBadge date={r.date} />
@@ -724,12 +734,13 @@ function Orte({ s, city, view = 'mine' }) {
   const shown = search && resCity === city ? search : null; // v0.87: KI-Vorschläge nur in ihrer Stadt (bleiben, kommen beim Zurückwechseln wieder)
   useEffect(() => { locateCity(store, city); setSel(null); resetAll(); }, [city]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [pgrp, setPgrp] = useState('');
   const run = async (query) => {
     if (!query.trim() || busy) return;
     setBusy(true);
     setErr(null);
     try {
-      setSearch(await discoverPlaces(s, query.trim(), city));
+      setPgrp(''); setSearch(await discoverPlaces(s, query.trim(), city));
       setQ('');
     } catch (e) {
       setErr(errText(e));
@@ -816,17 +827,29 @@ function Orte({ s, city, view = 'mine' }) {
         {busy && <div className="coach-busy"><span className="dots" aria-hidden="true"><i /><i /><i /></span><span className="sub">Ich suche Empfehlungen … (ca. 20 Sek.)</span></div>}
         {err && <span className="sub" style={{ color: 'var(--danger)' }}>{err}</span>}
         {pmode === 'ki' && !busy && shown && resCity !== city && shown.results.some((r) => r.status === 'neu') && <span className="label" style={{ padding: 0 }}>Letzte KI-Vorschläge: „{shown.query}“ · {resCity}</span>}
-        {pmode === 'ki' && !busy && shown && shown.results.filter((r) => r.status === 'neu').map((r) => (
-          <div key={r.id} className="option" style={{ alignItems: 'center' }}>
-            <span className="cat-dot" style={{ background: CAT_COLOR[r.category] || CAT_COLOR.Sonstiges }} />
-            <span className="row-main">
-              <span style={{ fontSize: 15, fontWeight: 600 }}>{r.name}</span>
-              <span className="tiny">{[r.subcat || r.category, r.hood, r.address].filter(Boolean).join(' · ')}</span>
-              {r.why && <span className="tiny" style={{ color: 'var(--text)' }}>{r.why}</span>}
-              {r.hours && <span className="tiny">🕒 {r.hours}</span>}
-            </span>
-            {r.url && <LinkBtn href={r.url} />}
-            <button type="button" className="pill" onClick={() => keep(r)}>Merken</button>
+        {/* v1.62 (Mateo): Vorschläge nach Gruppen (z.B. Klassiker, Essen, Bars, Märkte) statt einer langen Liste */}
+        {pmode === 'ki' && !busy && shown && (() => { const gs = groupResults(shown.results.filter((r) => r.status === 'neu')); return gs.length > 1 ? (
+          <div className="chips chips-scroll">
+            <button type="button" className={!pgrp ? 'chip on' : 'chip soft'} onClick={() => setPgrp('')}>Alle {gs.reduce((n, [, l]) => n + l.length, 0)}</button>
+            {gs.map(([g, l]) => <button key={g} type="button" className={pgrp === g ? 'chip on' : 'chip soft'} onClick={() => setPgrp(pgrp === g ? '' : g)}>{g} {l.length}</button>)}
+          </div>
+        ) : null; })()}
+        {pmode === 'ki' && !busy && shown && groupResults(shown.results.filter((r) => r.status === 'neu')).filter(([g]) => !pgrp || g === pgrp).map(([g, list]) => (
+          <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span className="label" style={{ padding: '6px 2px 0' }}>{g} · {list.length}</span>
+            {list.map((r) => (
+              <div key={r.id} className="option" style={{ alignItems: 'center' }}>
+                <span className="cat-dot" style={{ background: CAT_COLOR[r.category] || CAT_COLOR.Sonstiges }} />
+                <span className="row-main">
+                  <span style={{ fontSize: 15, fontWeight: 600 }}>{r.name}</span>
+                  <span className="tiny">{[r.subcat || r.category, r.hood, r.address].filter(Boolean).join(' · ')}</span>
+                  {r.why && <span className="tiny" style={{ color: 'var(--text)' }}>{r.why}</span>}
+                  {r.hours && <span className="tiny">🕒 {r.hours}</span>}
+                </span>
+                {r.url && <LinkBtn href={r.url} />}
+                <button type="button" className="pill" onClick={() => keep(r)}>Merken</button>
+              </div>
+            ))}
           </div>
         ))}
       </SearchCard>}
@@ -868,6 +891,13 @@ function Orte({ s, city, view = 'mine' }) {
       <PlaceSheet defaultFav={status === 'fav'} s={s} city={city} defaultCat={catSel.length === 1 ? catSel[0] : null} defaultHood={hoodSel.length === 1 ? hoodSel[0] : ''} defaultStatus={status} open={!!sheet} place={sheet && sheet !== 'neu' ? s.places.find((p) => p.id === sheet.id) : null} onClose={() => setSheet(null)} />
     </>
   );
+}
+
+// KI-Vorschläge gruppieren: Gruppe der KI, sonst Art (Café, Bar …); Reihenfolge wie geliefert
+function groupResults(list) {
+  const m = new Map();
+  for (const r of list) { const g = r.group || r.category || 'Weitere'; if (!m.has(g)) m.set(g, []); m.get(g).push(r); }
+  return [...m.entries()];
 }
 
 // v0.91 (Mateo): kleine Klappe statt vieler Knöpfe – wählt zwischen „Meine Orte“ und „Orte finden“

@@ -4,6 +4,20 @@ import { useEffect, useRef, useState } from 'react';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 export const canDictate = !!SR;
+// v1.62 (Mateo): Sobald eine KI-Suche/-Anfrage startet, hören alle Mikrofone auf (sonst lief es weiter, obwohl schon gesucht wird)
+export const MIC_STOP = 'life-mic-stop';
+// Hintergrund-Anfragen (Links übersetzen, Coach, Öffnungszeiten …) dürfen das Mikro nicht stoppen
+const QUIET = /zuschneiden|Coach|Öffnungszeiten|Ort finden|Kurs|Wetter/i;
+export function stopAllMics(label = '') {
+  if (label && QUIET.test(label)) return;
+  try { window.dispatchEvent(new Event(MIC_STOP)); } catch {} }
+// Erkennung wirklich beenden: erst stop (gibt das Mikro frei), dann abort (keine späten Ergebnisse mehr)
+export function killRec(rec) {
+  if (!rec) return;
+  rec.onresult = null; rec.onend = null; rec.onerror = null; rec.onstart = null;
+  try { rec.stop(); } catch {}
+  try { rec.abort(); } catch {}
+}
 
 export function useDictation(text, setText, lang = 'de-DE') {
   const [on, setOn] = useState(false);
@@ -69,25 +83,25 @@ export function useDictation(text, setText, lang = 'de-DE') {
     begin();
   };
   // Stopp: Erkennung sofort abhängen, damit verspätete Ergebnisse den (inzwischen gesendeten/geleerten) Text nicht wieder füllen
-  const stop = () => {
+  const stop = (external = false) => {
     const st = ref.current;
     st.want = false;
+    st.ext = external === true;
     const rec = st.rec;
     st.rec = null;
-    if (rec) {
-      rec.onresult = null;
-      rec.onend = null;
-      try {
-        rec.abort();
-      } catch {}
-    }
+    killRec(rec);
     setOn(false);
   };
-  useEffect(() => () => {
-    ref.current.want = false;
-    try {
-      ref.current.rec?.abort();
-    } catch {}
-  }, []);
-  return { on, start, stop, toggle: () => (on ? stop() : start()), error };
+  useEffect(() => {
+    const onStop = () => { if (ref.current.rec || ref.current.want) stop(true); };
+    window.addEventListener(MIC_STOP, onStop);
+    return () => {
+      window.removeEventListener(MIC_STOP, onStop);
+      ref.current.want = false;
+      killRec(ref.current.rec);
+      ref.current.rec = null;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // stoppedByApp(): true, wenn das Mikro wegen einer gestarteten KI-Anfrage beendet wurde (nicht per Tipp)
+  return { on, start, stop: () => stop(false), toggle: () => (on ? stop(false) : start()), error, stoppedByApp: () => !!ref.current.ext };
 }
