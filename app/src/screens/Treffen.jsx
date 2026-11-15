@@ -18,6 +18,7 @@ import { addInvite, INVITE_COLOR, INVITE_STATUS, removeInvite, updateInvite } fr
 import { Missing } from './Saeule';
 import { RemovedButton } from '../components/RemovedList';
 import RemindPicker from '../components/RemindPicker';
+import AddressBox from '../components/AddressBox';
 import TodoMini from '../components/TodoMini';
 import AiFill from '../components/AiFill';
 import { parseGatheringText, fillGathering, rewriteInvite, mapsLink, meetPlacesOf, saveMeetPlace, removeMeetPlace, gatherCity, gatherCountry, routeLink } from '../lib/gather';
@@ -30,18 +31,6 @@ const COLOR = '#E8775A';
 const NEXT = { offen: 'eingeladen', eingeladen: 'zugesagt', zugesagt: 'abgesagt', abgesagt: 'offen' };
 const STATUS_COLOR = { offen: 'var(--muted)', eingeladen: 'var(--accent)', zugesagt: '#2FA36B', abgesagt: 'var(--danger)' };
 const VENUE_NEXT = { idee: 'angefragt', angefragt: 'reserviert', reserviert: 'abgelehnt', abgelehnt: 'idee' };
-// v1.63/1.64 (Mateo): Adresse immer mit Stadt und Land – sonst findet Google Maps die Straße nicht
-function AddressFields({ s, v, set, label = 'Adresse' }) {
-  return (
-    <>
-      <Field label={label}><input className="input" value={v.address || ''} onChange={(e) => set({ address: e.target.value })} placeholder="Straße und Hausnummer, z.B. Gorriti 4500" /></Field>
-      <div style={{ display: 'flex', gap: 10 }}>
-        <Field label="Stadt"><input className="input" value={v.city ?? cityOf(s)} onChange={(e) => set({ city: e.target.value })} placeholder="Stadt" /></Field>
-        <Field label="Land"><input className="input" value={v.country ?? (countryOf(s, (v.city ?? cityOf(s)).trim()) || '')} onChange={(e) => set({ country: e.target.value })} placeholder="Land" /></Field>
-      </div>
-    </>
-  );
-}
 const EMPTY = { name: '', date: '', to: '', remind: '', time: '', place: '', kind: 'zuhause', expected: '', type: '', guests: '', address: '', motto: '', diet: '', budget: '' };
 
 // ---------- Events von anderen (v0.42): Einladungen eintragen ----------
@@ -71,8 +60,7 @@ function InviteSheet({ open, invite, onClose }) {
         <Field label="Datum"><DateRangeField single from={f.date} to="" onChange={(v) => set({ date: v.from })} placeholder="Offen" title="Datum" /></Field>
         <Field label="Uhrzeit"><input className="input" type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} /></Field>
       </div>
-      <Field label="Wo?"><input className="input" value={f.place} onChange={(e) => set({ place: e.target.value })} placeholder="Lokal oder z.B. bei Juan" /></Field>
-      <AddressFields s={s} v={f} set={set} />
+      <AddressBox s={s} v={f} set={set} label="Wo? (Adresse oder Ort)" placeholder="z.B. Gorriti 4500 oder Don Julio" />
       <div className="field">
         <span>Status</span>
         <div className="chips">{Object.entries(INVITE_STATUS).map(([s, l]) => <button key={s} type="button" className={f.status === s ? 'chip on' : 'chip soft'} onClick={() => set({ status: s })}>{l}</button>)}</div>
@@ -101,7 +89,7 @@ function Invites({ s, sheet, setSheet }) {
       <Check on={!!x.done} color={COLOR} onClick={() => updateInvite(x.id, { done: !x.done })} label={`${x.name} ${x.done ? 'wieder öffnen' : 'abhaken'}`} />
       <button type="button" className="row-main" style={{ border: 0, background: 'none', textAlign: 'left', padding: 0 }} onClick={() => setSheet(x)}>
         <span className={x.done ? 'row-title strong done' : 'row-title strong'}>{x.name}</span>
-        <span className="row-meta">{[x.host && `von ${x.host}`, x.date ? `${fmtShort(x.date)}${x.time ? `, ${x.time}` : ''}` : 'Datum offen', x.date && x.date >= t && `in ${diffDays(t, x.date)} Tagen`, x.place, x.bring && `🎁 ${x.bring}`, x.guests && `👥 ${x.guests}`, (x.todos || []).some((y) => !y.done) && `✅ ${(x.todos || []).filter((y) => !y.done).length} To-dos`].filter(Boolean).join(' · ')}</span>
+        <span className="row-meta">{[x.host && `von ${x.host}`, x.date ? `${fmtShort(x.date)}${x.time ? `, ${x.time}` : ''}` : 'Datum offen', x.date && x.date >= t && `in ${diffDays(t, x.date)} Tagen`, x.place || x.address, x.bring && `🎁 ${x.bring}`, x.guests && `👥 ${x.guests}`, (x.todos || []).some((y) => !y.done) && `✅ ${(x.todos || []).filter((y) => !y.done).length} To-dos`].filter(Boolean).join(' · ')}</span>
       </button>
       {!x.done && routeLink(x) && <RouteBtn href={routeLink(x)} title={x.name} />}
       {!x.done && <button type="button" className="pill" style={{ color: INVITE_COLOR[x.status], whiteSpace: 'nowrap' }} onClick={() => updateInvite(x.id, { status: INV_NEXT[x.status] || 'eingeladen' })} aria-label={`Status ${INVITE_STATUS[x.status]}, antippen zum Ändern`}>{INVITE_STATUS[x.status]}</button>}
@@ -370,8 +358,7 @@ export function EventsList({ s }) {
         {f.date && <RemindPicker s={s} value={f.remind} onChange={(v) => setF({ ...f, remind: v })} />}
         {f.kind !== 'besuch' && <>
         <Field label="Ungefähr wie viele Gäste?"><input className="input" inputMode="numeric" value={f.expected} onChange={(e) => setF({ ...f, expected: e.target.value.replace(/[^\d–-]/g, '') })} placeholder="z.B. 8 – darf auch leer bleiben" /></Field>
-        <Field label="Wo?"><input className="input" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder={f.kind === 'zuhause' ? 'z.B. bei mir' : 'z.B. Don Julio'} /></Field>
-        <AddressFields s={s} v={f} set={(p) => setF((x) => ({ ...x, ...p }))} />
+        <AddressBox s={s} v={f} set={(p) => setF((x) => ({ ...x, ...p }))} label="Wo? (Adresse oder Ort)" placeholder={f.kind === 'zuhause' ? 'z.B. deine Adresse' : 'z.B. Don Julio'} />
         </>}
         <Field label={f.kind === 'besuch' ? 'Namen (mit Komma, optional)' : 'Wer kommt? (Namen mit Komma, optional)'}><input className="input" value={f.guests} onChange={(e) => setF({ ...f, guests: e.target.value })} placeholder="z.B. Juan, Pedro, Lucía" /></Field>
         {(f.motto || f.diet || f.budget) && <>
@@ -705,17 +692,9 @@ function Detail({ s, g }) {
             <div style={{ flex: 1, minWidth: 0 }}><DateRangeField single from={g.date} to="" onChange={(v) => updateGathering(g.id, { date: v.from })} placeholder="Datum offen" title="Datum" /></div>
             <input className="input" type="time" value={g.time || ''} onChange={(e) => updateGathering(g.id, { time: e.target.value })} aria-label="Uhrzeit" style={{ maxWidth: 120 }} />
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <div style={{ flex: 1, minWidth: 0 }}>{field('place', home ? 'Wo? (z.B. bei mir)' : 'Wo? (Name des Ortes)')}</div>
-            <button type="button" className="btn small tint" style={{ whiteSpace: 'nowrap' }} onClick={() => setPickPlace(true)}>📍 Wählen</button>
-          </div>
-          <textarea className="input" rows={2} style={{ minHeight: 0, resize: 'none', overflowWrap: 'anywhere' }} defaultValue={g.address} key={g.id + 'address' + (g.address || '')} placeholder="Adresse (kommt mit Google-Maps-Link in die Einladung)" aria-label="Adresse" onBlur={(e) => { const v = e.target.value.replace(/\s+/g, ' ').trim(); if (v !== (g.address || '')) updateGathering(g.id, { address: v }); }} />
-          {/* v1.63 (Mateo): Stadt + Land, damit Google Maps die Adresse findet */}
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input className="input" style={{ flex: 3, minWidth: 0 }} defaultValue={gatherCity(g, s)} key={g.id + 'city' + gatherCity(g, s)} placeholder="Stadt" aria-label="Stadt" onBlur={(e) => { const v = e.target.value.replace(/\s+/g, ' ').trim(); if (v !== gatherCity(g, s)) updateGathering(g.id, { city: v, ...(v ? {} : { country: '' }) }); }} />
-            <input className="input" style={{ flex: 2, minWidth: 0 }} defaultValue={gatherCountry(g, s)} key={g.id + 'country' + gatherCountry(g, s)} placeholder="Land" aria-label="Land" onBlur={(e) => { const v = e.target.value.replace(/\s+/g, ' ').trim(); if (v !== gatherCountry(g, s)) updateGathering(g.id, { country: v }); }} />
-          </div>
-          {mapsLink(g) && <MapBtn block href={mapsLink(g)} label="Adresse prüfen" />}
+          {/* v1.65 (Mateo): Land · Stadt, darunter ein Feld für Adresse/Ort mit „Finden“ zum Prüfen */}
+          <AddressBox s={s} v={g} set={(p) => updateGathering(g.id, p)} label="Wo? (Adresse oder Ort)" placeholder={home ? 'z.B. deine Adresse' : 'z.B. Don Julio'}
+            extra={<button type="button" className="btn small tint" style={{ alignSelf: 'flex-start' }} onClick={() => setPickPlace(true)}>📍 Aus meinen Orten wählen</button>} />
           <div style={{ display: 'flex', gap: 8 }}>
             {field('expected', 'Ca. Gäste', { inputMode: 'numeric', style: { maxWidth: 110 } })}
             {field('motto', 'Motto / Art, z.B. Asado')}

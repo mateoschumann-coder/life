@@ -71,6 +71,7 @@ Persönliche App, um Privates, Soziales und Professionelles zu organisieren, eff
 - Umschalter mit 2–3 Möglichkeiten: oben `Segmented full` (`.seg.full`), Unterteilung darunter `.sub-switch` (gleicher Stil, kleiner, volle Breite). Viele/zum Wischen (Kategorien, Reiter mit Zahlen): Chips.
 - Kräftig blau gefüllt nur die eine Hauptaktion eines Bildschirms/Fensters und das Gewählte; Knöpfe, die sich in jeder Listenzeile wiederholen (Route, Merken, Anmelden …), sind hellblau (`pill` ohne `on`, `btn tint`).
 - Mikrofon: jede vom Nutzer ausgelöste KI-Anfrage beendet alle Mikrofone (`stopAllMics`); neue Hintergrund-Anfragen in `QUIET` (`lib/dictate.js`) eintragen.
+- Orte/Adressen in Formularen immer mit `AddressBox` (Land · Stadt · „Adresse oder Ort“ + „🔎 Finden“, seit v1.65).
 - Links nach außen immer mit `LinkBtn` (🔗 Link), Wege mit `RouteBtn` (📍 Route), Karte/Suche in Google Maps mit `MapBtn` (`components/ui.jsx`) – keine eigenen Varianten bauen (seit v1.61).
 - Zusatztexte mind. 13 px (`.tiny`), Grau `--muted`. Nur Web-App-taugliches übernehmen (kein Liquid Glass, keine Vibration).
 

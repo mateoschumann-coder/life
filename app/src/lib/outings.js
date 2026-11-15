@@ -520,3 +520,43 @@ export function addressHere() {
     }, () => reject(new Error('Standort nicht freigegeben')), { timeout: 10000, maximumAge: 60000 });
   });
 }
+
+// v1.65 (Mateo): Adresse vor dem Speichern prüfen – „Finden“ in Treffen/Einladungen.
+// Erst kostenlos über OpenStreetMap (Nominatim mit Adress-Teilen, dann Photon), auf Wunsch KI-Websuche.
+const shortAddr = (a = {}) => {
+  const street = [a.road || a.pedestrian || a.street, a.house_number || a.housenumber].filter(Boolean).join(' ');
+  const hood = a.suburb || a.neighbourhood || a.quarter || a.district || a.locality || '';
+  return [street, hood].filter(Boolean).join(', ');
+};
+export async function findAddress(q, city = '', country = '') {
+  const full = [q, city && !q.toLowerCase().includes(city.toLowerCase()) ? city : '', country && !q.toLowerCase().includes(country.toLowerCase()) ? country : ''].filter(Boolean).join(', ');
+  const out = [];
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=4&addressdetails=1&accept-language=de&q=${encodeURIComponent(full)}`, { headers: { Accept: 'application/json' } });
+    if (res.ok) for (const r of await res.json()) {
+      const a = r.address || {};
+      const isPlace = r.name && r.name !== a.road && !/^\d+$/.test(r.name);
+      out.push({ name: isPlace ? r.name : '', address: shortAddr(a) || r.display_name.split(',').slice(0, 2).join(','), city: a.city || a.town || a.village || a.state || city, country: a.country || country, lat: Number(r.lat), lon: Number(r.lon) });
+    }
+  } catch {}
+  if (!out.length) {
+    try {
+      const res = await fetch(`https://photon.komoot.io/api/?limit=4&lang=de&q=${encodeURIComponent(full)}`);
+      if (res.ok) for (const f of (await res.json()).features || []) {
+        const p = f.properties || {};
+        out.push({ name: p.name && p.name !== p.street ? p.name : '', address: shortAddr(p), city: p.city || city, country: p.country || country, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] });
+      }
+    } catch {}
+  }
+  const seen = new Set();
+  return out.filter((r) => (r.address || r.name) && !seen.has(r.name + r.address) && seen.add(r.name + r.address));
+}
+const ADDR_TOOL = {
+  name: 'adresse_zeigen',
+  description: 'Gefundene Orte/Adressen.',
+  input_schema: { type: 'object', properties: { treffer: { type: 'array', items: { type: 'object', properties: { name: { type: 'string', description: 'Name des Lokals/Ortes, leer bei reiner Adresse' }, adresse: { type: 'string', description: 'Straße Hausnummer, Viertel' }, stadt: { type: 'string' }, land: { type: 'string', description: 'auf Deutsch' } }, required: ['adresse'] } } }, required: ['treffer'] },
+};
+export async function findAddressAi(q, city = '', country = '') {
+  const input = await searchWithTool({ system: `Finde die genaue Adresse zu der Angabe (Lokal, Ort oder ungenaue Adresse) in ${[city, country].filter(Boolean).join(', ') || 'der genannten Stadt'}. Höchstens 1 Websuche. 1 bis 3 Treffer, nur echte. Antworte mit "adresse_zeigen".`, user: q, tool: ADDR_TOOL, maxUses: 1, maxTokens: 2000, label: 'Adresse finden', city });
+  return (input.treffer || []).filter((t) => t && t.adresse).map((t) => ({ name: t.name || '', address: t.adresse, city: t.stadt || city, country: t.land || country }));
+}
