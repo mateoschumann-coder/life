@@ -20,7 +20,7 @@ import { RemovedButton } from '../components/RemovedList';
 import RemindPicker from '../components/RemindPicker';
 import TodoMini from '../components/TodoMini';
 import AiFill from '../components/AiFill';
-import { parseGatheringText, fillGathering, rewriteInvite, mapsLink, meetPlacesOf, saveMeetPlace, removeMeetPlace } from '../lib/gather';
+import { parseGatheringText, fillGathering, rewriteInvite, mapsLink, meetPlacesOf, saveMeetPlace, removeMeetPlace, gatherCity, gatherCountry } from '../lib/gather';
 import { addressHere, cityOf, placeCity } from '../lib/outings';
 import MicBtn from '../components/MicBtn';
 import { archiveGathering, archiveInvite, restoreGathering, restoreInvite } from '../lib/actions';
@@ -697,6 +697,11 @@ function Detail({ s, g }) {
             <button type="button" className="btn small tint" style={{ whiteSpace: 'nowrap' }} onClick={() => setPickPlace(true)}>📍 Wählen</button>
           </div>
           <textarea className="input" rows={2} style={{ minHeight: 0, resize: 'none', overflowWrap: 'anywhere' }} defaultValue={g.address} key={g.id + 'address' + (g.address || '')} placeholder="Adresse (kommt mit Google-Maps-Link in die Einladung)" aria-label="Adresse" onBlur={(e) => { const v = e.target.value.replace(/\s+/g, ' ').trim(); if (v !== (g.address || '')) updateGathering(g.id, { address: v }); }} />
+          {/* v1.63 (Mateo): Stadt + Land, damit Google Maps die Adresse findet */}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input className="input" style={{ flex: 3, minWidth: 0 }} defaultValue={gatherCity(g, s)} key={g.id + 'city' + gatherCity(g, s)} placeholder="Stadt" aria-label="Stadt" onBlur={(e) => { const v = e.target.value.replace(/\s+/g, ' ').trim(); if (v !== gatherCity(g, s)) updateGathering(g.id, { city: v, ...(v ? {} : { country: '' }) }); }} />
+            <input className="input" style={{ flex: 2, minWidth: 0 }} defaultValue={gatherCountry(g, s)} key={g.id + 'country' + gatherCountry(g, s)} placeholder="Land" aria-label="Land" onBlur={(e) => { const v = e.target.value.replace(/\s+/g, ' ').trim(); if (v !== gatherCountry(g, s)) updateGathering(g.id, { country: v }); }} />
+          </div>
           {mapsLink(g) && <MapBtn block href={mapsLink(g)} label="Adresse prüfen" />}
           <div style={{ display: 'flex', gap: 8 }}>
             {field('expected', 'Ca. Gäste', { inputMode: 'numeric', style: { maxWidth: 110 } })}

@@ -1,7 +1,7 @@
 // Eigene Events: zu Hause oder woanders – mit Vorlage (To-dos) und KI-Planer im Gespräch
 import { store, uid } from './store';
 import { fmtLong, today } from './dates';
-import { searchWithTool } from './outings';
+import { cityOf, countryOf, searchWithTool } from './outings';
 import { normalizeGathering } from './normalize';
 
 const norm = (x) => String(x || '').trim().toLowerCase();
@@ -227,12 +227,22 @@ export const removeItem = (gId, list, id) => store.update((s) => {
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const one = (x) => String(x || '').replace(/\s+/g, ' ').trim();
 // v1.50: Adresse hat Vorrang (Ortsname wie „bei mir“ verwirrt Google Maps), kurzer Link, Zeilenumbrüche aus kopierten Adressen entfernt
-export const mapsLink = (g) => { const a = one(g.address); const p = one(g.place); const q = a ? (p && !/^bei mir$/i.test(p) && !a.toLowerCase().includes(p.toLowerCase()) && g.kind === 'auswaerts' ? `${p}, ${a}` : a) : (p && !/^bei mir$/i.test(p) ? p : ''); return q ? `https://maps.google.com/?q=${encodeURIComponent(q).replace(/%20/g, '+').replace(/%2C/g, ',')}` : ''; };
+// v1.63 (Mateo): Stadt und Land gehören zur Adresse, sonst findet Google Maps die Straße oft nicht.
+// Ohne eigene Angabe gilt die aktuelle Stadt (Ausgehen) und ihr Land.
+export const gatherCity = (g, s = store.get()) => one(g.city) || cityOf(s);
+export const gatherCountry = (g, s = store.get()) => one(g.country) || (g.city ? countryOf(s, one(g.city)) : countryOf(s, cityOf(s)));
+const withPlace = (q, g) => {
+  const low = q.toLowerCase();
+  const extra = [gatherCity(g), gatherCountry(g)].filter((x) => x && !low.includes(x.toLowerCase()));
+  return [q, ...extra].join(', ');
+};
+export const mapsLink = (g) => { const a = one(g.address); const p = one(g.place); const q = a ? (p && !/^bei mir$/i.test(p) && !a.toLowerCase().includes(p.toLowerCase()) && g.kind === 'auswaerts' ? `${p}, ${a}` : a) : (p && !/^bei mir$/i.test(p) ? p : ''); return q ? `https://maps.google.com/?q=${encodeURIComponent(withPlace(q, g)).replace(/%20/g, '+').replace(/%2C/g, ',')}` : ''; };
 export function inviteDetails(g) {
   const d = g.date ? new Date(`${g.date}T12:00:00`) : null;
   const when = d ? `${WD[d.getDay()]}, ${d.getDate()}.${d.getMonth() + 1}.${g.time ? `, ${g.time} Uhr` : ''}` : g.time ? `${g.time} Uhr` : '';
   const p = one(g.place); const a = one(g.address);
-  const where = [p && !(a && a.toLowerCase().includes(p.toLowerCase())) ? p : '', a].filter(Boolean).join(' – ');
+  const cityTxt = a && gatherCity(g) && !a.toLowerCase().includes(gatherCity(g).toLowerCase()) ? `, ${gatherCity(g)}` : '';
+  const where = [p && !(a && a.toLowerCase().includes(p.toLowerCase())) ? p : '', a && a + cityTxt].filter(Boolean).join(' – ');
   return [when && `📅 Wann: ${when}`, where && `📍 Wo: ${where}`, mapsLink(g) && `🗺 ${mapsLink(g)}`].filter(Boolean).join('\n');
 }
 export function inviteText(g) {
