@@ -176,7 +176,7 @@ export function fillGathering(id, a) {
   store.update((st) => {
     const g = st.gatherings.find((x) => x.id === id);
     if (!g) return;
-    for (const k of ['motto', 'diet', 'budget', 'address']) if (String(a[k] || '').trim()) g[k] = String(a[k]).trim();
+    for (const k of ['motto', 'diet', 'budget', 'address', 'city', 'country']) if (String(a[k] || '').trim()) g[k] = String(a[k]).trim();
     g.guests = g.guests || [];
     for (const name of splitList(a.guests)) {
       if (g.guests.some((x) => norm(x.name) === norm(name))) continue;
@@ -236,6 +236,8 @@ const withPlace = (q, g) => {
   const extra = [gatherCity(g), gatherCountry(g)].filter((x) => x && !low.includes(x.toLowerCase()));
   return [q, ...extra].join(', ');
 };
+// Route zu Einladung/Treffen: Ort (Lokal) + Adresse + Stadt + Land
+export const routeLink = (x) => { const q = [one(x.place), one(x.address)].filter((v, i, a) => v && !/^bei (mir|ihm|ihr)$/i.test(v) && !(i === 0 && a[1] && a[1].toLowerCase().includes(v.toLowerCase()))).join(', '); return q ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(withPlace(q, x))}` : ''; };
 export const mapsLink = (g) => { const a = one(g.address); const p = one(g.place); const q = a ? (p && !/^bei mir$/i.test(p) && !a.toLowerCase().includes(p.toLowerCase()) && g.kind === 'auswaerts' ? `${p}, ${a}` : a) : (p && !/^bei mir$/i.test(p) ? p : ''); return q ? `https://maps.google.com/?q=${encodeURIComponent(withPlace(q, g)).replace(/%20/g, '+').replace(/%2C/g, ',')}` : ''; };
 export function inviteDetails(g) {
   const d = g.date ? new Date(`${g.date}T12:00:00`) : null;

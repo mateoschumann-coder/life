@@ -20,8 +20,8 @@ import { RemovedButton } from '../components/RemovedList';
 import RemindPicker from '../components/RemindPicker';
 import TodoMini from '../components/TodoMini';
 import AiFill from '../components/AiFill';
-import { parseGatheringText, fillGathering, rewriteInvite, mapsLink, meetPlacesOf, saveMeetPlace, removeMeetPlace, gatherCity, gatherCountry } from '../lib/gather';
-import { addressHere, cityOf, placeCity } from '../lib/outings';
+import { parseGatheringText, fillGathering, rewriteInvite, mapsLink, meetPlacesOf, saveMeetPlace, removeMeetPlace, gatherCity, gatherCountry, routeLink } from '../lib/gather';
+import { addressHere, cityOf, countryOf, placeCity } from '../lib/outings';
 import MicBtn from '../components/MicBtn';
 import { archiveGathering, archiveInvite, restoreGathering, restoreInvite } from '../lib/actions';
 import { PEOPLE_CATEGORIES } from '../lib/seed';
@@ -30,10 +30,22 @@ const COLOR = '#E8775A';
 const NEXT = { offen: 'eingeladen', eingeladen: 'zugesagt', zugesagt: 'abgesagt', abgesagt: 'offen' };
 const STATUS_COLOR = { offen: 'var(--muted)', eingeladen: 'var(--accent)', zugesagt: '#2FA36B', abgesagt: 'var(--danger)' };
 const VENUE_NEXT = { idee: 'angefragt', angefragt: 'reserviert', reserviert: 'abgelehnt', abgelehnt: 'idee' };
+// v1.63/1.64 (Mateo): Adresse immer mit Stadt und Land – sonst findet Google Maps die Straße nicht
+function AddressFields({ s, v, set, label = 'Adresse' }) {
+  return (
+    <>
+      <Field label={label}><input className="input" value={v.address || ''} onChange={(e) => set({ address: e.target.value })} placeholder="Straße und Hausnummer, z.B. Gorriti 4500" /></Field>
+      <div style={{ display: 'flex', gap: 10 }}>
+        <Field label="Stadt"><input className="input" value={v.city ?? cityOf(s)} onChange={(e) => set({ city: e.target.value })} placeholder="Stadt" /></Field>
+        <Field label="Land"><input className="input" value={v.country ?? (countryOf(s, (v.city ?? cityOf(s)).trim()) || '')} onChange={(e) => set({ country: e.target.value })} placeholder="Land" /></Field>
+      </div>
+    </>
+  );
+}
 const EMPTY = { name: '', date: '', to: '', remind: '', time: '', place: '', kind: 'zuhause', expected: '', type: '', guests: '', address: '', motto: '', diet: '', budget: '' };
 
 // ---------- Events von anderen (v0.42): Einladungen eintragen ----------
-const INV_EMPTY = { name: '', host: '', date: '', time: '', place: '', bring: '', guests: '', note: '', status: 'eingeladen', url: '', todos: [], remind: '' };
+const INV_EMPTY = { name: '', host: '', date: '', time: '', place: '', bring: '', guests: '', note: '', status: 'eingeladen', url: '', todos: [], remind: '', address: '' };
 const INV_NEXT = { eingeladen: 'zugesagt', zugesagt: 'vielleicht', vielleicht: 'abgesagt', abgesagt: 'eingeladen' };
 function InviteSheet({ open, invite, onClose }) {
   const s = useStore();
@@ -51,7 +63,7 @@ function InviteSheet({ open, invite, onClose }) {
   return (
     <Sheet open={open} title={invite ? 'Einladung' : 'Neue Einladung'} onClose={onClose}>
       <AiFill key={key || 'x'} title="Einladung von Bekannten (privat, nichts bezahlt)" values={{ name: f.name, host: f.host, date: f.date, time: f.time, place: f.place, guests: f.guests, bring: f.bring, note: f.note, url: f.url }} onResult={(r) => set(r)}
-        fields={{ name: 'Was (z.B. Geburtstag von Juan)', host: 'Wer lädt ein', date: 'Datum YYYY-MM-DD', time: 'Uhrzeit HH:MM', place: 'Ort/Adresse', status: { d: 'Zusage-Stand', enum: Object.keys(INVITE_STATUS) }, guests: 'Wer ist noch dabei, Namen mit Komma', bring: 'Was Mateo mitbringt', note: 'Notiz', url: 'Link' }}
+        fields={{ name: 'Was (z.B. Geburtstag von Juan)', host: 'Wer lädt ein', date: 'Datum YYYY-MM-DD', time: 'Uhrzeit HH:MM', place: 'Ort (Lokal oder z.B. bei Juan)', address: 'Straße und Hausnummer', city: 'Stadt', status: { d: 'Zusage-Stand', enum: Object.keys(INVITE_STATUS) }, guests: 'Wer ist noch dabei, Namen mit Komma', bring: 'Was Mateo mitbringt', note: 'Notiz', url: 'Link' }}
         placeholder="z.B. „Juan lädt Samstag 20 Uhr zum Geburtstag ein, bei ihm in Palermo, ich bring Wein“" autoSave={invite ? null : () => !!(f.name.trim() && f.date) && (save(), true)} />
       <Field label="Was?"><input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="z.B. Geburtstag von Juan, Hochzeit, Asado" /></Field>
       <Field label="Wer lädt ein?"><input className="input" value={f.host} onChange={(e) => set({ host: e.target.value })} placeholder="z.B. Juan" /></Field>
@@ -59,7 +71,8 @@ function InviteSheet({ open, invite, onClose }) {
         <Field label="Datum"><DateRangeField single from={f.date} to="" onChange={(v) => set({ date: v.from })} placeholder="Offen" title="Datum" /></Field>
         <Field label="Uhrzeit"><input className="input" type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} /></Field>
       </div>
-      <Field label="Wo?"><input className="input" value={f.place} onChange={(e) => set({ place: e.target.value })} placeholder="Adresse oder Lokal" /></Field>
+      <Field label="Wo?"><input className="input" value={f.place} onChange={(e) => set({ place: e.target.value })} placeholder="Lokal oder z.B. bei Juan" /></Field>
+      <AddressFields s={s} v={f} set={set} />
       <div className="field">
         <span>Status</span>
         <div className="chips">{Object.entries(INVITE_STATUS).map(([s, l]) => <button key={s} type="button" className={f.status === s ? 'chip on' : 'chip soft'} onClick={() => set({ status: s })}>{l}</button>)}</div>
@@ -90,7 +103,7 @@ function Invites({ s, sheet, setSheet }) {
         <span className={x.done ? 'row-title strong done' : 'row-title strong'}>{x.name}</span>
         <span className="row-meta">{[x.host && `von ${x.host}`, x.date ? `${fmtShort(x.date)}${x.time ? `, ${x.time}` : ''}` : 'Datum offen', x.date && x.date >= t && `in ${diffDays(t, x.date)} Tagen`, x.place, x.bring && `🎁 ${x.bring}`, x.guests && `👥 ${x.guests}`, (x.todos || []).some((y) => !y.done) && `✅ ${(x.todos || []).filter((y) => !y.done).length} To-dos`].filter(Boolean).join(' · ')}</span>
       </button>
-      {!x.done && x.place && <RouteBtn href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(x.place)}`} title={x.name} />}
+      {!x.done && routeLink(x) && <RouteBtn href={routeLink(x)} title={x.name} />}
       {!x.done && <button type="button" className="pill" style={{ color: INVITE_COLOR[x.status], whiteSpace: 'nowrap' }} onClick={() => updateInvite(x.id, { status: INV_NEXT[x.status] || 'eingeladen' })} aria-label={`Status ${INVITE_STATUS[x.status]}, antippen zum Ändern`}>{INVITE_STATUS[x.status]}</button>}
     </div>
   );
@@ -358,10 +371,10 @@ export function EventsList({ s }) {
         {f.kind !== 'besuch' && <>
         <Field label="Ungefähr wie viele Gäste?"><input className="input" inputMode="numeric" value={f.expected} onChange={(e) => setF({ ...f, expected: e.target.value.replace(/[^\d–-]/g, '') })} placeholder="z.B. 8 – darf auch leer bleiben" /></Field>
         <Field label="Wo?"><input className="input" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder={f.kind === 'zuhause' ? 'z.B. bei mir' : 'z.B. Don Julio'} /></Field>
+        <AddressFields s={s} v={f} set={(p) => setF((x) => ({ ...x, ...p }))} />
         </>}
         <Field label={f.kind === 'besuch' ? 'Namen (mit Komma, optional)' : 'Wer kommt? (Namen mit Komma, optional)'}><input className="input" value={f.guests} onChange={(e) => setF({ ...f, guests: e.target.value })} placeholder="z.B. Juan, Pedro, Lucía" /></Field>
-        {(f.address || f.motto || f.diet || f.budget) && <>
-          {f.address && <Field label="Adresse"><input className="input" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>}
+        {(f.motto || f.diet || f.budget) && <>
           {f.motto && <Field label="Motto"><input className="input" value={f.motto} onChange={(e) => setF({ ...f, motto: e.target.value })} /></Field>}
           {f.diet && <Field label="Einschränkungen"><input className="input" value={f.diet} onChange={(e) => setF({ ...f, diet: e.target.value })} /></Field>}
           {f.budget && <Field label="Budget"><input className="input" value={f.budget} onChange={(e) => setF({ ...f, budget: e.target.value })} /></Field>}
