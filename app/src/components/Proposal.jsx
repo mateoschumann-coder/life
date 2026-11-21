@@ -1,6 +1,7 @@
 // Vorschlagskarte des Assistenten: abhaken, selbst bearbeiten (Stift), übernehmen oder verwerfen
 import { useState } from 'react';
 import { describe } from '../lib/apply';
+import { isNewGatheringAction } from '../lib/gather';
 import { canUndo, decide, editAction, toggleSelected, undo } from '../lib/chat';
 import { Icon, toast } from './ui';
 
@@ -47,6 +48,7 @@ export default function Proposal({ s, item }) {
   const [editing, setEditing] = useState(null);
   const open = item.status === 'open';
   const canApply = item.actions.some((a, i) => item.selected?.[i] && describe(s, a).ok);
+  const viaForm = item.actions.some((a, i) => item.selected?.[i] && isNewGatheringAction(s, a));
   return (
     <div className="proposal">
       <span className="eyebrow" style={{ color: 'var(--accent)' }}>{item.auto ? 'Ausgeführt' : 'Vorschlag'}</span>
@@ -71,17 +73,17 @@ export default function Proposal({ s, item }) {
             disabled={!canApply || editing !== null}
             onClick={() => {
               const n = decide(item.id, true);
-              toast(n === 1 ? '1 Änderung gespeichert' : `${n} Änderungen gespeichert`);
+              toast(n === -1 ? 'Formular geöffnet – mit „Anlegen“ speichern' : n === 1 ? '1 Änderung gespeichert' : `${n} Änderungen gespeichert`);
             }}
           >
-            Übernehmen
+            {viaForm ? 'Weiter zum Formular' : 'Übernehmen'}
           </button>
           <button type="button" className="btn small sec" style={{ background: 'var(--card-2)' }} onClick={() => decide(item.id, false)}>Verwerfen</button>
         </div>
       )}
       {item.status === 'applied' && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="sub" style={{ color: 'var(--accent)', fontWeight: 600 }}>✓ {item.auto ? 'Erledigt' : 'Übernommen'}</span>
+          <span className="sub" style={{ color: 'var(--accent)', fontWeight: 600 }}>{item.form ? '📝 Im Formular geöffnet' : `✓ ${item.auto ? 'Erledigt' : 'Übernommen'}`}</span>
           {canUndo(item.id) && <button type="button" className="link-btn" style={{ fontSize: 14 }} onClick={() => { undo(item.id); toast('Rückgängig gemacht'); }}>Rückgängig</button>}
         </div>
       )}

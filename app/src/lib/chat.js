@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { askClaude, CHAT_KEEP, getAi, loadChat, saveAi, saveChat } from './ai';
 import { applyActions, describe, lastProjectId, lastTarget } from './apply';
 import { go } from './router';
+import { gatheringPrefill, isNewGatheringAction, PREFILL_KEY } from './gather';
 import { store } from './store';
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -93,17 +94,26 @@ export function decide(itemId, apply, { auto = false } = {}) {
   const s = store.get();
   let count = 0;
   let madeProject = false;
+  let formOpened = false;
   const items = state.items.map((it) => {
     if (it.id !== itemId) return it;
     if (!apply) return { ...it, status: 'rejected' };
-    const chosen = it.actions.filter((a, i) => it.selected[i] && describe(s, a).ok);
+    const all = it.actions.filter((a, i) => it.selected[i] && describe(s, a).ok);
+    // v1.67 (Mateo): neues Treffen → erst ins Formular, gespeichert wird dort mit „Anlegen“
+    const toForm = all.find((a) => isNewGatheringAction(s, a));
+    const chosen = all.filter((a) => a !== toForm);
+    if (toForm) { try { sessionStorage.setItem(PREFILL_KEY, JSON.stringify(gatheringPrefill(toForm))); sessionStorage.setItem('life-open-new-event', '1'); } catch {} formOpened = true; }
     snapshots.set(it.id, s);
-    const labels = applyActions(chosen);
+    const labels = chosen.length ? applyActions(chosen) : [];
     count = labels.length;
     madeProject = chosen.some((a) => a.typ === 'projekt_anlegen');
-    return { ...it, status: 'applied', appliedLabels: labels, auto };
+    return { ...it, status: 'applied', appliedLabels: labels, auto, form: formOpened };
   });
   set({ items });
+  if (formOpened) {
+    setTimeout(() => { window.dispatchEvent(new Event('life-close-assistant')); try { localStorage.setItem('life-app-sozial-tab', 'eigene'); } catch {} const same = location.hash.replace(/^#/, '') === '/treffen'; go('/treffen'); if (same) window.dispatchEvent(new Event('life-remount')); }, 300);
+    return -1;
+  }
   // Neues Projekt gleich öffnen, damit man es sieht
   if (madeProject && lastProjectId) setTimeout(() => go(`/projekt/${lastProjectId}`), auto ? 600 : 300);
   else if (count && lastTarget) {

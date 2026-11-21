@@ -1,5 +1,5 @@
 // Service Worker: sorgt dafür, dass die App auch ohne Internet startet.
-const CACHE = 'life-app-mwqgsqef';
+const CACHE = 'life-app-mwqshq58';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();

@@ -1,5 +1,5 @@
 import { askDel } from '../lib/undo';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDictation } from '../lib/dictate';
 import { getAi } from '../lib/ai';
 const hasKey = () => !!getAi().apiKey;
@@ -21,7 +21,7 @@ import RemindPicker from '../components/RemindPicker';
 import AddressBox from '../components/AddressBox';
 import TodoMini from '../components/TodoMini';
 import AiFill from '../components/AiFill';
-import { parseGatheringText, fillGathering, rewriteInvite, mapsLink, meetPlacesOf, saveMeetPlace, removeMeetPlace, gatherCity, gatherCountry, routeLink } from '../lib/gather';
+import { parseGatheringText, fillGathering, rewriteInvite, mapsLink, meetPlacesOf, saveMeetPlace, removeMeetPlace, gatherCity, gatherCountry, routeLink, PREFILL_KEY, addGatheringExtras } from '../lib/gather';
 import { addressHere, cityOf, countryOf, placeCity } from '../lib/outings';
 import MicBtn from '../components/MicBtn';
 import { archiveGathering, archiveInvite, restoreGathering, restoreInvite } from '../lib/actions';
@@ -246,10 +246,13 @@ export function EventsList({ s }) {
   const [tab, setTabState] = useState(() => { try { return localStorage.getItem(TAB_KEY) || 'eigene'; } catch { return 'eigene'; } });
   const setTab = (v) => { setTabState(v); try { localStorage.setItem(TAB_KEY, v); } catch {} };
   const [invSheet, setInvSheet] = useState(() => { try { const v = sessionStorage.getItem('life-open-new-invite'); sessionStorage.removeItem('life-open-new-invite'); return v ? 'neu' : null; } catch { return null; } });
-  useEffect(() => { try { if (sessionStorage.getItem('life-open-new-event')) { sessionStorage.removeItem('life-open-new-event'); setTab('eigene'); setF({ ...EMPTY, type: stdTpl('zuhause', s) }); setOpen(true); } } catch {} }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // v1.67 (Mateo): Vorschlag aus dem Assistenten kommt vorausgefüllt hier an – gespeichert wird erst mit „Anlegen“
+  const extraRef = useRef(null);
+  useEffect(() => { try { if (sessionStorage.getItem('life-open-new-event')) { sessionStorage.removeItem('life-open-new-event'); const pre = JSON.parse(sessionStorage.getItem(PREFILL_KEY) || 'null'); sessionStorage.removeItem(PREFILL_KEY); setTab('eigene'); if (pre) { const { extra, ...fields } = pre; extraRef.current = extra || null; setView('plan'); setF({ ...EMPTY, ...fields, type: fields.type || stdTpl(fields.kind || 'zuhause', s) }); } else { extraRef.current = null; setF({ ...EMPTY, type: stdTpl('zuhause', s) }); } setOpen(true); } } catch {} }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const save = () => {
     const id = addGathering({ ...f, idea: isIdea });
     fillGathering(id, f);
+    if (extraRef.current) { addGatheringExtras(id, extraRef.current); extraRef.current = null; }
     setOpen(false);
     setF(EMPTY);
     toast(isIdea ? 'Idee angelegt ✓' : 'Treffen angelegt ✓');

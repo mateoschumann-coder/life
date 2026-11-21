@@ -171,6 +171,33 @@ export function upsertGathering(s, a) {
   });
   return id;
 }
+// v1.67 (Mateo): Ein NEUES Treffen aus dem Assistenten wird nicht sofort angelegt, sondern öffnet das Formular
+// „+ Treffen“ vorausgefüllt; erst „Anlegen“ speichert. Hier: Vorschlag → Formularfelder (+ Listen für danach).
+export const isNewGatheringAction = (s, a) => a?.typ === 'treffen_anlegen' && !!a.name && !findGathering(s, a.name);
+const hhmm = (x) => (/^\d{1,2}:\d{2}$/.test(x || '') ? x.padStart(5, '0') : '');
+const isoD = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(x || '') ? x : '');
+export function gatheringPrefill(a) {
+  const kind = ['auswaerts', 'besuch'].includes(a.event_art) ? a.event_art : 'zuhause';
+  return {
+    name: a.name || '', date: isoD(a.datum), to: isoD(a.bis_datum), time: hhmm(a.uhrzeit), kind,
+    type: kind === 'besuch' ? 'besuch' : findOccasion(a.anlass) || findOccasion(a.name) || '',
+    address: a.ort || '', expected: a.ungefaehre_gaeste ? String(a.ungefaehre_gaeste) : '',
+    guests: (a.gaeste || []).join(', '), motto: a.motto || '', diet: a.einschraenkungen || '', budget: a.budget || '',
+    extra: { desc: a.notiz || '', shopping: a.artikel || [], todos: a.aufgaben || [], bring: a.mitbringen || [] },
+  };
+}
+export const PREFILL_KEY = 'life-prefill-gathering';
+// Listen aus dem Gespräch (Einkauf, To-dos, Mitbringen, Notiz) nach dem Anlegen ergänzen
+export function addGatheringExtras(id, x = {}) {
+  store.update((st) => {
+    const g = st.gatherings.find((y) => y.id === id);
+    if (!g) return;
+    if (x.desc && !g.desc) g.desc = x.desc;
+    for (const text of splitList(x.shopping)) if (!g.shopping.some((y) => norm(y.text) === norm(text))) g.shopping.push({ id: uid(), text, cat: /bier|wein|fernet|cola|wasser|saft|sekt|gin|tonic|eis\b|soda|kaffee/i.test(text) ? 'Getränke' : /servietten|becher|kohle|deko|kerzen|teller|müll/i.test(text) ? 'Sonstiges' : 'Essen', who: '', done: false });
+    for (const text of splitList(x.todos)) if (!g.todos.some((y) => norm(y.text) === norm(text))) g.todos.push({ id: uid(), text, cat: 'Planen', done: false });
+    for (const text of splitList(x.bring)) if (!g.bring.some((y) => norm(y.text) === norm(text))) g.bring.push({ id: uid(), text, who: '', done: false });
+  });
+}
 // v1.44 (Mateo): nach dem Anlegen alles übernehmen, was beim Ausfüllen erzählt wurde (Gäste einzeln, Motto, Einschränkungen, Budget, Adresse)
 export function fillGathering(id, a) {
   store.update((st) => {
