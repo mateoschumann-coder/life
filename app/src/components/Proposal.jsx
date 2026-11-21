@@ -8,7 +8,8 @@ import { Icon, toast } from './ui';
 const FIELDS = {
   name: 'Name', titel: 'Titel', text: 'Text', fakt: 'Merken', wunsch: 'Wunsch', datum: 'Datum (JJJJ-MM-TT)', bis_datum: 'Bis (JJJJ-MM-TT)', uhrzeit: 'Uhrzeit',
   ort: 'Ort', adresse: 'Adresse', stadt: 'Stadt', gastgeber: 'Wer lädt ein', mitbringen: 'Ich bringe mit', firma: 'Firma', autor: 'Autor', betrag: 'Betrag',
-  notiz: 'Notiz', beschreibung: 'Beschreibung', url: 'Link', artikel: 'Artikel (mit Komma)', zutaten: 'Zutaten (mit Komma)',
+  gaeste: 'Gäste (mit Komma)',
+  notiz: 'Notiz', beschreibung: 'Beschreibung', url: 'Link', artikel: 'Artikel (mit Komma)', zutaten: 'Zutaten (mit Komma)', aufgaben: 'To-dos (mit Komma)',
 };
 function Editor({ action, onSave, onCancel }) {
   const keys = Object.keys(FIELDS).filter((k) => typeof action[k] === 'string' || typeof action[k] === 'number' || (Array.isArray(action[k]) && action[k].every((x) => typeof x === 'string')));
@@ -20,7 +21,7 @@ function Editor({ action, onSave, onCancel }) {
   const save = () => {
     const patch = {};
     for (const k of keys) {
-      if (Array.isArray(action[k]) || k === 'artikel' || k === 'zutaten') patch[k] = f[k].split(',').map((x) => x.trim()).filter(Boolean);
+      if (Array.isArray(action[k]) || ['artikel', 'zutaten', 'gaeste', 'aufgaben'].includes(k)) patch[k] = f[k].split(',').map((x) => x.trim()).filter(Boolean);
       else if (typeof action[k] === 'number') patch[k] = Number(f[k]) || 0;
       else if (f[k].trim() || action[k] !== undefined) patch[k] = f[k].trim();
     }

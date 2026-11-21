@@ -252,6 +252,7 @@ export function EventsList({ s }) {
     fillGathering(id, f);
     setOpen(false);
     setF(EMPTY);
+    toast(isIdea ? 'Idee angelegt ✓' : 'Treffen angelegt ✓');
     go(`/treffen/${id}`);
   };
   const Row = ({ g }) => {
@@ -276,7 +277,7 @@ export function EventsList({ s }) {
             <h1 className="h1">Sozial</h1>
           </div>
         </div>
-        <Segmented full options={[{ id: 'eigene', label: 'Eigene' }, { id: 'andere', label: `Von anderen${(s.invites || []).filter((x) => !x.done).length ? ` · ${(s.invites || []).filter((x) => !x.done).length}` : ''}` }]} value={tab} onChange={setTab} label="Art der Events" />
+        <Segmented full options={[{ id: 'eigene', label: `Eigene${upcoming.length + ideas.length ? ` · ${upcoming.length + ideas.length}` : ''}` }, { id: 'andere', label: `Von anderen${(s.invites || []).filter((x) => !x.done).length ? ` · ${(s.invites || []).filter((x) => !x.done).length}` : ''}` }]} value={tab} onChange={setTab} label="Art der Events" />
         {tab === 'andere' && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {tab === 'eigene' ? <button type="button" className="btn small" onClick={() => { setF({ ...EMPTY, type: stdTpl('zuhause', s) }); setOpen(true); }}>{isIdea ? '+ Idee' : '+ Treffen'}</button> : <button type="button" className="btn small" onClick={() => setInvSheet('neu')}>+ Einladung</button>}
@@ -330,7 +331,7 @@ export function EventsList({ s }) {
         </>)}
       </main>
       <Sheet open={open} title={isIdea ? 'Neue Idee' : 'Neues Treffen'} onClose={() => setOpen(false)}>
-        <AiFill key={String(open)} values={{ name: f.name, date: f.date, time: f.time, place: f.place }} autoSave={() => !!f.name.trim() && (save(), true)} placeholder="z.B. „Asado bei mir nächsten Samstag ab 13 Uhr, so 10 Leute“" onFill={async (txt) => {
+        <AiFill key={String(open)} values={{ name: f.name, date: f.date, time: f.time, place: f.place }} placeholder="z.B. „Asado bei mir nächsten Samstag ab 13 Uhr, so 10 Leute“" onFill={async (txt) => {
           const r = await parseGatheringText(store.get(), txt);
           if (!r?.name) throw new Error('Nichts erkannt – erzähl etwas mehr');
           const names = (Array.isArray(r.gaeste_namen) ? r.gaeste_namen : []).filter(Boolean);
@@ -723,7 +724,8 @@ function Detail({ s, g }) {
               {g.guests.length === 0 && <div className="empty">Noch keine Gäste. Du musst nicht alle kennen – für die Planung reicht oben die ungefähre Zahl.</div>}
               {g.guests.map((x) => (
                 <div key={x.id} className="row compact">
-                  <span className="row-main"><span className="row-title plain">{x.name}</span></span>
+                  {/* v1.66 (Mateo): Namen direkt korrigieren (z.B. falsch verstanden beim Einsprechen) */}
+                  <span className="row-main" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="edit" size={12} color="var(--chev)" /><input className="input inline-edit" defaultValue={x.name} key={x.id + x.name} aria-label={`Name von ${x.name} ändern`} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { const v = e.target.value.replace(/\s+/g, ' ').trim(); if (v && v !== x.name) { setGuest(g.id, x.id, { name: v }); toast('Name geändert'); } else e.target.value = x.name; }} /></span>
                   {phoneOf(x) && x.status === 'offen' && <a className="pill" href={`https://wa.me/${phoneOf(x)}?text=${encodeURIComponent(inviteText(g))}`} target="_blank" rel="noreferrer" onClick={() => setGuest(g.id, x.id, { status: 'eingeladen' })}>WhatsApp</a>}
                   <button type="button" className="pill" style={{ color: STATUS_COLOR[x.status] }} onClick={() => setGuest(g.id, x.id, { status: NEXT[x.status] })} aria-label={`Status von ${x.name}: ${GUEST_STATUS[x.status]} – antippen zum Ändern`}>{GUEST_STATUS[x.status].replace('Noch nicht eingeladen', 'Einladen')}</button>
                   <button type="button" className="x-btn" aria-label={`${x.name} entfernen`} onClick={() => removeGuest(g.id, x.id)}><Icon name="x" size={12} color="var(--chev)" /></button>
