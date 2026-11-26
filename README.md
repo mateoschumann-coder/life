@@ -3,7 +3,7 @@
 **Eine persönliche App, die den Alltag aktiv mitorganisiert** – Termine, Menschen, Ausgehen, Reisen, Küche, Karriere und Weiterlernen an einem Ort, mit einer KI, die einträgt, sucht und Vorschläge macht.
 
 [![Prüfen](https://github.com/mateoschumann-coder/life/actions/workflows/check.yml/badge.svg)](https://github.com/mateoschumann-coder/life/actions/workflows/check.yml)
-· Version 1.67 · Web-App fürs iPhone · **Live:** https://mateoschumann-coder.github.io/life/
+· Version 1.68 · Web-App fürs iPhone · **Live:** https://mateoschumann-coder.github.io/life/
 
 ---
 
@@ -46,7 +46,7 @@ npm test        # automatische Tests (Speichern, Sicherung, Suche)
 npm run build   # fertige App in die Repo-Wurzel schreiben
 ```
 
-Nach dem Push auf `main` prüft GitHub die Tests und veröffentlicht die App über GitHub Pages (1–2 Minuten).
+Nach dem Push auf `main` prüft GitHub die Tests, baut die App, legt sie in die Repo-Wurzel und veröffentlicht sie über GitHub Pages (2–3 Minuten).
 
 | Ort | Inhalt |
 |---|---|

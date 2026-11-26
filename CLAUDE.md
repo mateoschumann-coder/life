@@ -15,7 +15,7 @@ Diese Datei ist das Gedächtnis des Projekts: **aktuelle Regeln, Ausrichtung und
 ## Arbeitsablauf bei Änderungen
 1. Quellcode in `app/src` ändern.
 2. `cd app && npm test` – Tests müssen grün sein (bei neuer Logik möglichst einen Test in `app/test/` ergänzen; Muster siehe dort).
-3. `node build.mjs --out ..` – schreibt die fertige App in die Repo-Wurzel (GitHub Pages liefert diese Dateien aus: https://mateoschumann-coder.github.io/life/).
+3. Bauen macht GitHub (seit v1.68): Der Workflow „Prüfen und bauen“ testet, baut und committet die fertige App in die Repo-Wurzel („Fertige App gebaut [skip ci]“), GitHub Pages liefert sie aus (https://mateoschumann-coder.github.io/life/). Lokal `node build.mjs --out ..` nur, wenn npm erreichbar ist; danach vor dem nächsten Commit `git pull`, weil der Bot-Commit dazukommt.
 4. Kurz im nachgebauten iPhone-Bildschirm prüfen (Playwright, 390 × 844).
 5. Version hochzählen: `screens/Einstellungen.jsx` („Life · Version x.y“) und `app/package.json`; **Eintrag unten in `docs/CHANGELOG.md`**.
 6. Commit + Push. GitHub prüft automatisch (`.github/workflows/check.yml`) und veröffentlicht.
