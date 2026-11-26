@@ -47,10 +47,11 @@ export default function Person({ id, metAt }) {
     const { pending, ...clean } = data;
     const pid = savePerson(existing ? { ...clean, id } : clean);
     if (pending) applyExtras(pid, pending);
-    // v1.68 (Mateo): neuer Kontakt → direkt sein Profil zeigen (vorher sprang die App in einen Bereich, z.B. „Freunde“)
+    // v1.68 (Mateo): neuer Kontakt → Personen-Liste (vorher sprang die App in einen Bereich, z.B. „Freunde“)
     toast(existing ? 'Gespeichert' : 'Kontakt angelegt ✓');
-    if (!existing) go(`/person/${pid}`);
-    else go('/menschen');
+    // v1.68b (Mateo): danach zur Personen-Liste (Reiter „Liste“, Filter „Alle“), damit man den Kontakt dort sieht
+    if (!existing) { try { localStorage.setItem('life-app-people-tab', 'liste'); localStorage.setItem('life-app-people-cat', 'alle'); } catch {} }
+    go('/menschen');
   };
   // v1.29 (Mateo): Profil per Sprache/Text ausfüllen – Felder, Notizen, Vorhaben, Termine, Kontakt
   const aiFill = async (text) => {
