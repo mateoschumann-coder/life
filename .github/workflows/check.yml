@@ -1,9 +1,13 @@
-# Prüft jede Änderung automatisch: Tests (Speichern, Sicherung, Suche) und ob sich die App bauen lässt.
-name: Prüfen
+# Prüft jede Änderung automatisch (Tests: Speichern, Sicherung, Suche …), baut die App
+# und legt die fertige Version in die Repo-Wurzel, die GitHub Pages ausliefert.
+name: Prüfen und bauen
 on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: write
+  pages: write
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -17,4 +21,18 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm test
-      - run: node build.mjs
+      - name: Bauen
+        run: node build.mjs --out ..
+      - name: Fertige App übernehmen (nur auf main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add index.html main.js main.css sw.js manifest.webmanifest ./*.png
+          if git diff --cached --quiet; then echo "Nichts Neues zu veröffentlichen"; exit 0; fi
+          git commit -m "Fertige App gebaut [skip ci]"
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages startet über den Push"

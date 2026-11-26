@@ -47,9 +47,10 @@ export default function Person({ id, metAt }) {
     const { pending, ...clean } = data;
     const pid = savePerson(existing ? { ...clean, id } : clean);
     if (pending) applyExtras(pid, pending);
-    toast('Gespeichert');
-    const area = s.areas.find((a) => a.peopleCategory === data.category);
-    go(area && !existing ? `/bereich/${area.id}` : '/menschen');
+    // v1.68 (Mateo): neuer Kontakt → direkt sein Profil zeigen (vorher sprang die App in einen Bereich, z.B. „Freunde“)
+    toast(existing ? 'Gespeichert' : 'Kontakt angelegt ✓');
+    if (!existing) go(`/person/${pid}`);
+    else go('/menschen');
   };
   // v1.29 (Mateo): Profil per Sprache/Text ausfüllen – Felder, Notizen, Vorhaben, Termine, Kontakt
   const aiFill = async (text) => {
